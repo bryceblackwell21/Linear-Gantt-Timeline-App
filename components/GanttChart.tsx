@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useCallback, useMemo } from "react";
+import { useRef, useCallback, useMemo, useEffect } from "react";
 import type { TimelineData, CollapsedState, ColorOverrides, ViewFilters, PendingChange, TimelineInitiative, TimelineProject, TimelineMilestone, TimelineIssue } from "@/lib/types";
 import { computeTimelineBounds } from "@/lib/transform";
 
@@ -95,6 +95,19 @@ export function GanttChart({
   const getEffectiveDate = useCallback((issue: TimelineIssue, field: "startDate" | "dueDate"): string | null => {
     return getPendingValue(issue.id, field === "dueDate" ? "dueDate" : "startDate") ?? issue[field];
   }, [getPendingValue]);
+
+  // Scroll right panel so today is visible near the left edge
+  const scrollToToday = useCallback(() => {
+    if (!scrollRef.current) return;
+    const offset = Math.max(0, todayX - 120);
+    scrollRef.current.scrollLeft = offset;
+  }, [todayX]);
+
+  // Auto-scroll to today on mount
+  useEffect(() => {
+    scrollToToday();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Resize handler
   const onResizeStart = useCallback((e: React.MouseEvent) => {
@@ -307,6 +320,12 @@ export function GanttChart({
         {/* Header */}
         <div className="sticky top-0 z-20 bg-gantt-bg h-[40px] flex items-center px-3.5 border-b border-gantt-border">
           <span className="font-mono text-[9px] text-gantt-muted uppercase tracking-widest font-semibold">Timeline Hierarchy</span>
+          <button
+            onClick={scrollToToday}
+            className="ml-auto font-mono text-[9px] text-gantt-accent uppercase tracking-widest font-semibold px-2 py-1 rounded border border-gantt-accent/40 hover:border-gantt-accent hover:bg-gantt-accent/10 transition-colors"
+          >
+            Today
+          </button>
         </div>
         {/* Rows */}
         <div>{allRows.map(r => r.left)}</div>
@@ -318,13 +337,19 @@ export function GanttChart({
       <div className="flex-1 overflow-x-auto overflow-y-auto" ref={scrollRef}>
         <div style={{ width: chartW, minWidth: "100%" }}>
           {/* Month headers */}
-          <div className="sticky top-0 z-20 bg-gantt-bg flex h-[40px] border-b border-gantt-border">
+          <div className="sticky top-0 z-20 bg-gantt-bg flex h-[40px] border-b border-gantt-border relative">
             {months.map((m, i) => (
-              <div key={i} className="flex flex-col justify-center px-2 border-r border-gantt-border" style={{ width: m.width }}>
+              <div key={i} className="flex flex-col justify-center px-2 border-r border-gantt-border shrink-0" style={{ width: m.width }}>
                 <span className="text-[11px] font-semibold">{m.label}</span>
                 <span className="text-[8px] text-gantt-dim">{m.year}</span>
               </div>
             ))}
+            {/* TODAY marker pinned in the header */}
+            {todayX >= 0 && todayX <= chartW && (
+              <div className="absolute top-0 h-full w-0.5 bg-gantt-accent pointer-events-none z-10" style={{ left: todayX }}>
+                <span className="absolute top-1 left-1 font-mono text-[7px] text-gantt-accent tracking-widest font-bold whitespace-nowrap">TODAY</span>
+              </div>
+            )}
           </div>
           {/* Chart body */}
           <div className="relative">
@@ -333,10 +358,8 @@ export function GanttChart({
               <div key={i} className="absolute top-0 w-px bg-gantt-border/30 pointer-events-none" style={{ left: x, height: 99999 }} />
             ))}
             {/* Today line */}
-            {todayX > 0 && todayX < chartW && (
-              <div className="absolute top-0 w-0.5 bg-gantt-accent z-50 pointer-events-none" style={{ left: todayX, height: 99999 }}>
-                <div className="absolute -top-4 left-1/2 -translate-x-1/2 font-mono text-[7px] text-gantt-accent tracking-widest font-bold">TODAY</div>
-              </div>
+            {todayX >= 0 && todayX <= chartW && (
+              <div className="absolute top-0 w-0.5 bg-gantt-accent z-10 pointer-events-none" style={{ left: todayX, height: 99999 }} />
             )}
             {/* Rows */}
             {allRows.map(r => r.right)}

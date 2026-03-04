@@ -200,12 +200,23 @@ export function computeTimelineBounds(data: TimelineData): {
   start: Date;
   end: Date;
 } {
-  let earliest = "9999-12-31";
-  let latest = "2000-01-01";
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  const addMonths = (dateStr: string, months: number) => {
+    const d = new Date(dateStr);
+    d.setMonth(d.getMonth() + months);
+    return d.toISOString().slice(0, 10);
+  };
+
+  // Always include today in the range
+  let earliest = todayStr;
+  let latest = todayStr;
 
   const checkProject = (proj: TimelineProject) => {
-    if (proj.startDate && proj.startDate < earliest) earliest = proj.startDate;
-    if (proj.targetDate && proj.targetDate > latest) latest = proj.targetDate;
+    const effectiveStart = proj.startDate || todayStr;
+    const effectiveEnd = proj.targetDate || addMonths(effectiveStart, 12);
+    if (effectiveStart < earliest) earliest = effectiveStart;
+    if (effectiveEnd > latest) latest = effectiveEnd;
     proj.milestones.forEach((ms) => {
       if (ms.targetDate && ms.targetDate > latest) latest = ms.targetDate;
       ms.issues.forEach((i) => {
